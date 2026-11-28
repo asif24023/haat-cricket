@@ -160,7 +160,22 @@ body.in-match #btnQuit{padding:8px;font-size:13.5px;margin:6px 0 0}
 @keyframes tpop{from{transform:translateY(12px) scale(.9);opacity:0}to{transform:none;opacity:1}}
 @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(5px)}}
 @keyframes glow{from{box-shadow:0 0 0 3px rgba(255,226,89,.4),0 0 6px #ffe259}to{box-shadow:0 0 0 3px rgba(255,226,89,.8),0 0 18px #ffe259}}
-.anim-l{animation:slideL .3s ease}.anim-r{animation:slideR .3s ease}
+.anim-l{animation:slideL .3s ease}.anim-r{animation:slideR .3s ease}/* coin toss */
+.coin-stage{position:relative;height:196px;overflow:hidden;perspective:700px;margin:2px 0 4px;border-radius:12px;background:radial-gradient(ellipse at 50% 92%,#fdf6d8 0%,#f7ecc0 42%,rgba(247,236,192,0) 72%)}
+.coin-shadow{position:absolute;left:50%;bottom:14px;width:84px;height:16px;margin-left:-42px;border-radius:50%;background:rgba(60,40,0,.35);opacity:0}
+.coin-shadow.land{animation:cshadow 1.9s ease-out forwards}
+@keyframes cshadow{0%{opacity:0;transform:scale(.35)}55%{opacity:.26;transform:scale(.8)}72%{opacity:.38;transform:scale(1.06)}85%{opacity:.32;transform:scale(.94)}100%{opacity:.36;transform:scale(1)}}
+.coin-wrap{position:absolute;left:50%;top:6px;width:98px;height:98px;margin-left:-49px;transform:translateY(-160px)}
+.coin-wrap.fall{animation:coinfall 1.9s cubic-bezier(.3,.5,.4,1) forwards}
+@keyframes coinfall{0%{transform:translateY(-160px)}58%{transform:translateY(74px)}74%{transform:translateY(50px)}87%{transform:translateY(70px)}100%{transform:translateY(62px)}}
+.coin3d{width:100%;height:100%;position:relative;transform-style:preserve-3d}
+.coin3d.flip{animation:coinflip 1.9s cubic-bezier(.2,.65,.3,1) forwards}
+@keyframes coinflip{from{transform:rotateY(0deg)}to{transform:rotateY(var(--endrot,1440deg))}}
+.coin-face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#ffe98a,#f5b921 55%,#d99a06);border:5px solid #b57f06;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),inset 0 -8px 14px rgba(120,70,0,.35);color:#5a3800}
+.coin-face .big{font-size:27px;font-weight:800;line-height:1.05}
+.coin-face .small{font-size:10px;font-weight:700;letter-spacing:2px;opacity:.75}
+.coin-face.tail{transform:rotateY(180deg);background:radial-gradient(circle at 35% 30%,#fff0a6,#ecc02a 55%,#c9930a)}
+@media (prefers-reduced-motion: reduce){.coin-wrap.fall,.coin3d.flip,.coin-shadow.land{animation-duration:.35s}}
 </style>
 </head>
 <body>
@@ -242,7 +257,22 @@ body.in-match #btnQuit{padding:8px;font-size:13.5px;margin:6px 0 0}
     <div class="card" style="text-align:center">
       <h2>🪙 টস</h2>
       <div class="opp" id="oppCard"></div>
-      <p id="tossTxt" style="font-size:17px;margin:10px 0">টস হচ্ছে…</p>
+      <p id="tossTxt" style="font-size:17px;margin:10px 0">🪙 কোনটা ডাকবে? হেড না টেল?</p>
+      <div class="coin-stage hidden" id="coinStage">
+        <div class="coin-shadow" id="coinShadow"></div>
+        <div class="coin-wrap" id="coinWrap">
+          <div class="coin3d" id="coin3d">
+            <div class="coin-face head"><div class="big">হেড</div><div class="small">HEAD</div></div>
+            <div class="coin-face tail"><div class="big">টেল</div><div class="small">TAIL</div></div>
+          </div>
+        </div>
+      </div>
+      <div id="tossCall">
+        <div class="row">
+          <button class="btn btn-gold" id="btnCallHead">🪙 হেড</button>
+          <button class="btn btn-green" id="btnCallTail">⭐ টেল</button>
+        </div>
+      </div>
       <div id="tossChoice" class="hidden">
         <p style="margin-bottom:6px">তুমি টসে জিতেছ! কী করবে?</p>
         <div class="row">
@@ -513,6 +543,7 @@ const sfx={
   big(){noiseBurst(.8,.2,1200);setTimeout(()=>noiseBurst(.6,.14,700),150);tone(520,980,.3,"triangle",.1)},
   out(){tone(320,80,.45,"sawtooth",.16);noiseBurst(.2,.14,300)},
   click(){tone(600,500,.05,"sine",.06)},
+  coin(){tone(1900,1500,.06,"square",.05);setTimeout(()=>tone(2100,1700,.06,"square",.05),110);setTimeout(()=>tone(2300,1800,.07,"square",.05),230);setTimeout(()=>tone(1500,900,.12,"square",.06),430)},
   tick(i){tone(380+i*120,380+i*120,.08,"square",.07)},
   power(){tone(500,1000,.18,"triangle",.1)},
   win(){tone(523,523,.12,"triangle",.12);setTimeout(()=>tone(659,659,.12,"triangle",.12),130);setTimeout(()=>tone(784,784,.3,"triangle",.12),260)}
@@ -1064,19 +1095,42 @@ function doToss(){
   show("scr-toss");
   $("oppCard").innerHTML='<div class="em">'+M.opp.e+'</div><div><span>আজকের প্রতিপক্ষ</span><b>'+M.opp.n+"</b><span>"+M.opp.d+"</span></div>";
   $("tossChoice").classList.add("hidden");
-  $("tossTxt").textContent="টস হচ্ছে… 🪙";
-  later(()=>{
-    if(Math.random()<0.5){
-      $("tossTxt").textContent="🎉 "+dispName()+" টসে জিতেছে!";
+  $("tossCall").classList.remove("hidden");
+  $("coinStage").classList.add("hidden");
+  $("coinWrap").classList.remove("fall");
+  $("coin3d").classList.remove("flip");
+  $("coinShadow").classList.remove("land");
+  $("tossTxt").textContent="🪙 কোনটা ডাকবে? হেড না টেল?";
+}
+function flipCoin(call){
+  if(!M||M.quit)return;
+  $("tossCall").classList.add("hidden");
+  const res=Math.random()<0.5?"H":"T";
+  const wrap=$("coinWrap"),coin=$("coin3d"),sh=$("coinShadow");
+  $("coinStage").classList.remove("hidden");
+  wrap.classList.remove("fall");coin.classList.remove("flip");sh.classList.remove("land");
+  void wrap.offsetWidth;
+  coin.style.setProperty("--endrot",(res==="H"?1440:1620)+"deg");
+  wrap.classList.add("fall");coin.classList.add("flip");sh.classList.add("land");
+  sfx.coin();
+  $("tossTxt").textContent="কয়েন পড়ছে… 🪙";
+  const mid=M.id;
+  setTimeout(()=>{
+    if(!M||M.id!==mid||M.quit)return;
+    const resTxt=res==="H"?"হেড":"টেল";
+    if(res===call){
+      $("tossTxt").textContent="🎉 "+resTxt+" পড়েছে! "+dispName()+" টসে জিতেছে!";
       $("tossChoice").classList.remove("hidden");
     }else{
       const cb=Math.random()<0.5;
       M.batFirst=cb?"C":"P";
-      $("tossTxt").textContent=M.opp.n+" টসে জিতে "+(cb?"ব্যাটিং":"বোলিং")+" নিয়েছে। খেলা শুরু হচ্ছে…";
+      $("tossTxt").textContent=resTxt+" পড়েছে! "+M.opp.n+" টসে জিতে "+(cb?"ব্যাটিং":"বোলিং")+" নিয়েছে। খেলা শুরু হচ্ছে…";
       later(()=>beginInnings(M.batFirst,null,M.overs*6,M.wkts,"inn1"),1200);
     }
-  },950);
+  },1950);
 }
+$("btnCallHead").onclick=()=>{sfx.click();flipCoin("H")};
+$("btnCallTail").onclick=()=>{sfx.click();flipCoin("T")};
 $("btnToss").onclick=()=>{curCfg={mode:"quick",overs:setup.overs,wkts:setup.wkts,diff:setup.diff};doToss()};
 $("btnBatFirst").onclick=()=>{M.batFirst="P";beginInnings("P",null,M.overs*6,M.wkts,"inn1")};
 $("btnBowlFirst").onclick=()=>{M.batFirst="C";beginInnings("C",null,M.overs*6,M.wkts,"inn1")};
