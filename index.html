@@ -176,7 +176,9 @@ body.in-match #btnQuit{padding:8px;font-size:13.5px;margin:6px 0 0}
 .coin-face .small{font-size:10px;font-weight:700;letter-spacing:2px;opacity:.75}
 .coin-face.tail{transform:rotateY(180deg);background:radial-gradient(circle at 35% 30%,#fff0a6,#ecc02a 55%,#c9930a)}
 @media (prefers-reduced-motion: reduce){.coin-wrap.fall,.coin3d.flip,.coin-shadow.land{animation-duration:.35s}}
+.codebig{font-size:42px;font-weight:800;letter-spacing:8px;color:var(--dark);background:#fff6d8;border:2px dashed var(--gold);border-radius:14px;padding:8px 4px;margin:6px 0}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
 </head>
 <body>
 <div id="flash"></div>
@@ -208,6 +210,7 @@ body.in-match #btnQuit{padding:8px;font-size:13.5px;margin:6px 0 0}
       <p id="profMsg"></p>
     </div>
     <button class="btn btn-gold" id="btnQuick">▶️ কম্পিউটারের সাথে খেলো</button>
+    <button class="btn btn-green" id="btnOnline">🌐 অনলাইনে বন্ধুর সাথে খেলো</button>
     <button class="btn btn-green" id="btnDaily">🎯 আজকের চ্যালেঞ্জ <span class="pill" id="dailyPill">+৫ 💎</span></button>
     <button class="btn btn-green" id="btnTourn">🏆 সাপ্তাহিক টুর্নামেন্ট</button>
     <div class="row">
@@ -285,6 +288,9 @@ body.in-match #btnQuit{padding:8px;font-size:13.5px;margin:6px 0 0}
 
   <!-- MATCH -->
   <section id="scr-match" class="hidden">
+    <div id="onBar" class="hidden" style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+      <span class="pill">🌐 অনলাইন ম্যাচ</span><span id="onBarTxt" style="color:#fff;font-size:13px;font-weight:600"></span>
+    </div>
     <div class="scorebar">
       <div class="l1"><span id="sbBat"></span><span id="sbScore"></span></div>
       <div class="l2"><span id="sbOver"></span><span class="lives" id="sbLives"></span></div>
@@ -324,6 +330,34 @@ body.in-match #btnQuit{padding:8px;font-size:13.5px;margin:6px 0 0}
       <p id="resBody" style="font-size:16px"></p>
       <p id="resXp" style="margin-top:8px;font-weight:700;color:var(--green)"></p>
       <button class="btn btn-gold" id="btnResHome">🏠 হোমে যাও</button>
+      <button class="btn btn-green hidden" id="btnRematch">🔁 আবার খেলো (রিম্যাচ)</button>
+    </div>
+  </section>
+
+  <!-- ONLINE -->
+  <section id="scr-online" class="hidden">
+    <div class="card">
+      <h2>🌐 অনলাইনে বন্ধুর সাথে খেলো</h2>
+      <p>একজন রুম বানিয়ে ৬ অক্ষরের কোডটা বন্ধুকে পাঠাবে, বন্ধু কোড দিয়ে যোগ দিলেই খেলা শুরু। দুজনেরই ইন্টারনেট লাগবে। অনলাইন ম্যাচে <b>১০ সবসময় ফ্রি</b> (জেম লাগে না); পাওয়ার (ঢাল/আভাস/ডাবল) শুধু কম্পিউটারের ম্যাচে চলে।</p>
+      <label class="f">ওভার</label>
+      <div class="seg" id="segOversOn">
+        <button data-v="2">২ ওভার</button><button data-v="5">৫ ওভার</button><button data-v="10">১০ ওভার</button>
+      </div>
+      <label class="f">উইকেট</label>
+      <div class="seg" id="segWktsOn">
+        <button data-v="1">১ উইকেট</button><button data-v="2">২ উইকেট</button><button data-v="3">৩ উইকেট</button>
+      </div>
+      <button class="btn btn-gold" id="btnCreateRoom">🏠 রুম বানাও</button>
+      <div id="onWait" class="hidden" style="text-align:center;margin:10px 0">
+        <div style="font-size:13px;color:var(--mut)">তোমার রুম কোড</div>
+        <div class="codebig" id="onCodeBig">------</div>
+        <div style="font-weight:700;color:var(--dark)">📩 কোডটা বন্ধুকে পাঠাও</div>
+      </div>
+      <label class="f">বন্ধুর কোড থাকলে এখানে দাও</label>
+      <input class="txt" id="inpRoomCode" maxlength="6" placeholder="যেমন: K7QX2M" style="text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:700">
+      <button class="btn btn-green" id="btnJoinRoom">🚪 রুমে যোগ দাও</button>
+      <p id="onStatus" style="margin-top:8px;font-weight:600"></p>
+      <button class="btn btn-ghost" id="btnOnlineBack">← ফিরে যাও</button>
     </div>
   </section>
 
@@ -373,6 +407,7 @@ body.in-match #btnQuit{padding:8px;font-size:13.5px;margin:6px 0 0}
       • <b>জেম</b> আসে লেভেল আপে, জয়ে, ব্যাজে, টুর্নামেন্টে, আজকের চ্যালেঞ্জে আর প্রতিদিন খেললে স্ট্রিক বোনাসে।<br>
       • <b>XP</b>: যত রান তত XP, জিতলে +২০, খেললেই +৫। কঠিন কম্পিউটারের সাথে XP দ্বিগুণ।<br>
       • স্কোর সমান হলে <b>সুপার ওভার</b>।<br>
+      • <b>🌐 অনলাইন:</b> বন্ধুর সাথে খেলতে হোম থেকে "অনলাইনে বন্ধুর সাথে খেলো" চাপো — একজন রুম বানিয়ে ৬ অক্ষরের কোডটা পাঠাবে, অন্যজন কোড দিয়ে যোগ দেবে। দুজনেই একসাথে ভঙ্গি লক করে, তারপর একসাথে দেখা যায় — আগে থেকে কেউ কারো ভঙ্গি দেখতে পায় না। অনলাইনে <b>১০ সবসময় ফ্রি</b>, জেম লাগে না।<br>
       • কম্পিউটারে কীবোর্ডের <b>১ ২ ৩ … ০ -</b> চাপলেও ভঙ্গি বাছা যায়।
       </p>
       <button class="btn btn-ghost" id="btnHowBack">← ফিরে যাও</button>
@@ -568,7 +603,7 @@ function confetti(n){
 }
 function redFlash(){const f=$("flash");f.style.opacity="1";setTimeout(()=>f.style.opacity="0",260)}
 function shakePitch(){const p=$("pitch");p.classList.remove("shake");void p.offsetWidth;p.classList.add("shake")}
-const SCREENS=["scr-home","scr-setup","scr-toss","scr-match","scr-result","scr-tourn","scr-how","scr-ach"];
+const SCREENS=["scr-home","scr-setup","scr-toss","scr-match","scr-result","scr-tourn","scr-how","scr-ach","scr-online"];
 function show(id){
   for(const s of SCREENS)$(s).classList.toggle("hidden",s!==id);
   document.body.classList.toggle("in-match",id==="scr-match");
@@ -659,6 +694,9 @@ function beginInnings(bat,target,maxBalls,maxWk,stage){
   M.cur={runs:0,wk:0,balls:0,maxBalls:maxBalls,maxWk:maxWk,log:[],ovr:0};
   M.freeHit=false;M.streak=0;M.combo=0;M.dbl=false;M.hint=null;M.busy=false;
   show("scr-match");
+  $("powers").style.display=M.online?"none":"";
+  $("onBar").classList.toggle("hidden",!M.online);
+  if(M.online)$("onBarTxt").textContent="প্রতিপক্ষ: "+M.opp.n;
   setHands(fistSVG(90),fistSVG(-90));
   $("vsTxt").className="vs";$("vsTxt").textContent="VS";
   if(stage==="inn2")setComm("দ্বিতীয় ইনিংস! "+sideName(bat)+"-এর টার্গেট "+bn(target)+" রান।");
@@ -705,7 +743,7 @@ function buildPicker(){
   GESTURES.forEach((gr,idx)=>{
     const b=document.createElement("button");b.className="gbtn";b.disabled=M.busy;
     let cost="";
-    if(batting&&gr.v===10){
+    if(batting&&gr.v===10&&!M.online){
       cost=free10Ready()?'<span class="cost">ফ্রি!</span>':'<span class="cost">৫ 💎</span>';
       if(!free10Ready()&&S.gems<5)b.disabled=true;
     }
@@ -752,6 +790,7 @@ function onPick(gr,btn){
   sfx.click();
   document.querySelectorAll(".gbtn").forEach(x=>x.classList.remove("sel"));
   btn.classList.add("sel");
+  if(M.online){M.busy=true;buildPicker();renderPowers();$("pickTitle").textContent="🤝 তুমি রেডি! বন্ধুর অপেক্ষায়…";onlineLockPick(gr);return}
   if(M.bat==="P"&&gr.v===10&&!free10Ready()){
     if(S.gems<5){toast("জেম কম! ১০ খেলতে ৫ 💎 লাগবে।");return}
     S.gems-=5;save();renderHUD();toast("৫ 💎 খরচ হলো — ১০ দেখানো হয়েছে!");
@@ -811,6 +850,7 @@ function cpuBat(){
   return rand(byVal(weighted([1,2,3,4,6,10],w)));
 }
 function prepareBall(){
+  if(M.online){onlinePrepareBall();return}
   M.plan=M.bat==="P"?cpuBowl():{g:cpuBat(),block:false};
   M.hint=null;
 }
@@ -907,6 +947,7 @@ function resolve(batG,bowlG,block){
   const innOver=c.wk>=c.maxWk||c.balls>=c.maxBalls||(M.target&&c.runs>=M.target);
   if(!noBall&&c.balls%6===0&&!innOver&&c.balls>0){toast("ওভার শেষ! এই ওভারে "+bn(c.ovr)+" রান");c.ovr=0}
   renderScore();
+  if(M.online)onlineAfterResolve();
   later(()=>{
     M.busy=false;
     if(innOver)afterInnings();
@@ -939,6 +980,7 @@ function afterInnings(){
 }
 function showResultLike(title,body,btnTxt,fn){
   show("scr-result");
+  $("btnRematch").classList.add("hidden");
   $("resTitle").textContent=title;$("resBody").innerHTML=body;$("resXp").textContent="";
   const b=$("btnResHome");b.textContent=btnTxt;
   b.onclick=()=>{sfx.click();fn()};
@@ -980,7 +1022,7 @@ function finishMatch(){
   }
   const scoreLine="স্কোর: "+bn(M.innRuns.inn1)+" — "+bn(M.innRuns.inn2)
     +(M.innRuns.so1!==undefined?" · সুপার ওভার: "+bn(M.innRuns.so1)+" — "+bn(M.innRuns.so2):"");
-  pushHist(w===null?"D":won?"W":"L",M.mode==="tourn"?"টুর্নামেন্ট":"দ্রুত ম্যাচ",bn(M.innRuns.inn1)+"—"+bn(M.innRuns.inn2));
+  pushHist(w===null?"D":won?"W":"L",M.mode==="tourn"?"টুর্নামেন্ট":M.mode==="online"?"অনলাইন ম্যাচ":"দ্রুত ম্যাচ",bn(M.innRuns.inn1)+"—"+bn(M.innRuns.inn2));
   if(won){ach("first_win");if(c.wins>=5)ach("wins5");if(M.diff==="hard")ach("hard_win");if(M.innRuns.so1!==undefined)ach("so_win")}
   if(bestInn>=30)ach("inn30");
   save();renderHUD();
@@ -992,6 +1034,7 @@ function finishMatch(){
     "🏠 হোমে যাও",()=>show("scr-home"));
   $("resXp").textContent="+"+bn(xp)+" XP পেয়েছ!"+(M.xpBonus?" (কম্বো বোনাস "+bn(M.xpBonus)+")":"")+(xpMsg?" "+xpMsg:"");
   if(won){confetti();sfx.win()}
+  if(M.online)onlineMatchEnded(w);
 }
 function finishDaily(){
   M.finished=true;
@@ -1085,6 +1128,7 @@ $("btnQuit").onclick=()=>{
     return;
   }
   quitArm=0;b.textContent="✖ ম্যাচ ছেড়ে দাও";
+  if(M&&M.online)onlineLeave();
   if(M){M.quit=true;M.finished=true}
   $("cpuHand").classList.remove("bob");$("plHand").classList.remove("bob");
   show("scr-home");
@@ -1092,6 +1136,10 @@ $("btnQuit").onclick=()=>{
 
 function doToss(){
   startMatch(curCfg);
+  $("btnCallHead").onclick=()=>{sfx.click();flipCoin("H")};
+  $("btnCallTail").onclick=()=>{sfx.click();flipCoin("T")};
+  $("btnBatFirst").onclick=localBatFirst;
+  $("btnBowlFirst").onclick=localBowlFirst;
   show("scr-toss");
   $("oppCard").innerHTML='<div class="em">'+M.opp.e+'</div><div><span>আজকের প্রতিপক্ষ</span><b>'+M.opp.n+"</b><span>"+M.opp.d+"</span></div>";
   $("tossChoice").classList.add("hidden");
@@ -1102,10 +1150,7 @@ function doToss(){
   $("coinShadow").classList.remove("land");
   $("tossTxt").textContent="🪙 কোনটা ডাকবে? হেড না টেল?";
 }
-function flipCoin(call){
-  if(!M||M.quit)return;
-  $("tossCall").classList.add("hidden");
-  const res=Math.random()<0.5?"H":"T";
+function animateCoin(res,done){
   const wrap=$("coinWrap"),coin=$("coin3d"),sh=$("coinShadow");
   $("coinStage").classList.remove("hidden");
   wrap.classList.remove("fall");coin.classList.remove("flip");sh.classList.remove("land");
@@ -1113,10 +1158,15 @@ function flipCoin(call){
   coin.style.setProperty("--endrot",(res==="H"?1440:1620)+"deg");
   wrap.classList.add("fall");coin.classList.add("flip");sh.classList.add("land");
   sfx.coin();
+  const mid=M?M.id:-1;
+  setTimeout(()=>{if(!M||M.id!==mid||M.quit)return;done()},1950);
+}
+function flipCoin(call){
+  if(!M||M.quit)return;
+  $("tossCall").classList.add("hidden");
+  const res=Math.random()<0.5?"H":"T";
   $("tossTxt").textContent="কয়েন পড়ছে… 🪙";
-  const mid=M.id;
-  setTimeout(()=>{
-    if(!M||M.id!==mid||M.quit)return;
+  animateCoin(res,()=>{
     const resTxt=res==="H"?"হেড":"টেল";
     if(res===call){
       $("tossTxt").textContent="🎉 "+resTxt+" পড়েছে! "+dispName()+" টসে জিতেছে!";
@@ -1127,13 +1177,15 @@ function flipCoin(call){
       $("tossTxt").textContent=resTxt+" পড়েছে! "+M.opp.n+" টসে জিতে "+(cb?"ব্যাটিং":"বোলিং")+" নিয়েছে। খেলা শুরু হচ্ছে…";
       later(()=>beginInnings(M.batFirst,null,M.overs*6,M.wkts,"inn1"),1200);
     }
-  },1950);
+  });
 }
 $("btnCallHead").onclick=()=>{sfx.click();flipCoin("H")};
 $("btnCallTail").onclick=()=>{sfx.click();flipCoin("T")};
 $("btnToss").onclick=()=>{curCfg={mode:"quick",overs:setup.overs,wkts:setup.wkts,diff:setup.diff};doToss()};
-$("btnBatFirst").onclick=()=>{M.batFirst="P";beginInnings("P",null,M.overs*6,M.wkts,"inn1")};
-$("btnBowlFirst").onclick=()=>{M.batFirst="C";beginInnings("C",null,M.overs*6,M.wkts,"inn1")};
+function localBatFirst(){M.batFirst="P";beginInnings("P",null,M.overs*6,M.wkts,"inn1")}
+function localBowlFirst(){M.batFirst="C";beginInnings("C",null,M.overs*6,M.wkts,"inn1")}
+$("btnBatFirst").onclick=localBatFirst;
+$("btnBowlFirst").onclick=localBowlFirst;
 $("btnTournPlay").onclick=()=>{
   tournReset();
   if((S.tourn.attempts||0)>=3){toast("আজকের ৩টি চেষ্টা শেষ! কাল আবার।");return}
@@ -1151,6 +1203,436 @@ $("btnDaily").onclick=()=>{
   curCfg={mode:"daily",overs:2,wkts:2,diff:"med",target:target};
   startMatch(curCfg);
 };
+
+/* ---------- অনলাইন মাল্টিপ্লেয়ার (MQTT over WebSocket) ---------- */
+const ON={client:null,role:null,code:null,myId:"hk"+Math.random().toString(36).slice(2,14),
+  oppId:null,oppName:null,welcomed:false,oppLast:0,oppSeen:false,gone:false,
+  inningsNo:0,lastCur:null,ballNo:0,ball:null,inbox:{},hbTimer:null,joinTimer:null,joinDeadline:null,
+  rematchState:"",settings:null,log:[]};
+const MQTT_URLS=["wss://broker.emqx.io:8084/mqtt","wss://test.mosquitto.org:8081"];
+const CODE_ALPHA="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const escHtml=s=>String(s==null?"":s).replace(/[<>&"]/g,"");
+function olog(io,t,ballId){ON.log.push({io:io,t:t,ballId:ballId||null,ts:Date.now()});if(ON.log.length>400)ON.log.shift()}
+function genCode(){let c="";for(let i=0;i<6;i++)c+=CODE_ALPHA[Math.floor(Math.random()*CODE_ALPHA.length)];return c}
+function randSalt(){const a="ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";let s="";for(let i=0;i<16;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+function onStatus(t){$("onStatus").textContent=t}
+function roomTopic(){return "haatkrikett/v1/room/"+ON.code}
+function presenceTopic(){return roomTopic()+"/presence/"+ON.myId}
+const myAbs=()=>ON.role==="host"?"H":"G";
+const absOf=side=>side==null?null:(side==="P"?myAbs():(myAbs()==="H"?"G":"H"));
+const sideOf=abs=>abs==null?null:(abs===myAbs()?"P":"C");
+
+/* SHA-256 (subtle, with a pure-JS fallback for non-secure contexts) */
+async function sha256hex(str){
+  if(window.crypto&&crypto.subtle){
+    const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str));
+    return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  }
+  return sha256hexFallback(str);
+}
+function sha256hexFallback(ascii){
+  function rr(v,a){return (v>>>a)|(v<<(32-a))}
+  const mp=Math.pow,mw=mp(2,32);
+  let words=[],bitLen=ascii.length*8;
+  let hash=sha256hexFallback.h=sha256hexFallback.h||[],k=sha256hexFallback.k=sha256hexFallback.k||[];
+  const isComposite={};
+  for(let cand=2;k.length<64;cand++){
+    if(!isComposite[cand]){
+      for(let i=0;i<313;i+=cand)isComposite[i]=cand;
+      if(hash.length<8)hash[hash.length]=(mp(cand,.5)*mw)|0;
+      k[k.length]=(mp(cand,1/3)*mw)|0;
+    }
+  }
+  ascii+="\x80";
+  while(ascii.length%64-56)ascii+="\x00";
+  for(let i=0;i<ascii.length;i++){
+    const j=ascii.charCodeAt(i);
+    if(j>>8)return sha256hexFallback(unescape(encodeURIComponent(ascii)));
+    words[i>>2]|=j<<((3-i)%4)*8;
+  }
+  words[words.length]=(bitLen/mw)|0;
+  words[words.length]=bitLen;
+  for(let j=0;j<words.length;){
+    const w=words.slice(j,j+=16),oldHash=hash;
+    hash=hash.slice(0,8);
+    for(let i=0;i<64;i++){
+      const w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+      const temp1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]
+        +(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+      const temp2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(temp1+temp2)|0].concat(hash);
+      hash[4]=(hash[4]+temp1)|0;
+    }
+    for(let i=0;i<8;i++)hash[i]=(hash[i]+oldHash[i])|0;
+  }
+  let out="";
+  for(let i=0;i<8;i++)for(let j=3;j>=0;j--){
+    const b=(hash[i]>>(j*8))&255;
+    out+=(b<16?"0":"")+b.toString(16);
+  }
+  return out;
+}
+
+/* ----- connection ----- */
+function mqttConnect(urls,code,cb){
+  let idx=0;
+  const attempt=()=>{
+    if(idx>=urls.length){cb(new Error("no broker reachable"));return}
+    const url=urls[idx++];
+    let settled=false,client=null;
+    const fail=()=>{if(settled)return;settled=true;clearTimeout(timer);try{if(client)client.end(true)}catch(e){}attempt()};
+    const timer=setTimeout(fail,6500);
+    try{
+      client=mqtt.connect(url,{clientId:ON.myId,connectTimeout:6000,reconnectPeriod:2000,clean:true,
+        will:{topic:"haatkrikett/v1/room/"+code+"/presence/"+ON.myId,payload:"offline",retain:true,qos:1}});
+    }catch(e){fail();return}
+    client.on("connect",()=>{
+      client.subscribe(["haatkrikett/v1/room/"+code,"haatkrikett/v1/room/"+code+"/presence/+"],{qos:1});
+      client.publish("haatkrikett/v1/room/"+code+"/presence/"+ON.myId,"online",{retain:true,qos:1});
+      if(ON.role==="guest")sendJoin();
+      if(!settled){settled=true;clearTimeout(timer);ON.client=client;startHeartbeat();cb(null)}
+    });
+    client.on("message",(topic,payload)=>{if(ON.client===client||!settled)onMqttMessage(topic,payload.toString())});
+    client.on("error",()=>{if(!settled)fail()});
+  };
+  attempt();
+}
+function startHeartbeat(){
+  if(ON.hbTimer)clearInterval(ON.hbTimer);
+  ON.hbTimer=setInterval(()=>{
+    if(ON.client&&ON.client.connected){
+      try{ON.client.publish(presenceTopic(),"online",{retain:true,qos:1})}catch(e){}
+    }
+    if(ON.oppSeen&&ON.oppId&&!ON.gone&&M&&M.online&&!M.finished&&Date.now()-ON.oppLast>15000)onlineOppGone();
+  },5000);
+}
+function sendMsg(obj){
+  if(!ON.client||!ON.client.connected)return;
+  obj.from=ON.myId;obj.name=dispName();
+  try{ON.client.publish(roomTopic(),JSON.stringify(obj),{qos:1})}catch(e){}
+  if(obj.t==="commit"||obj.t==="reveal")olog("out",obj.t,obj.ballId);
+}
+function sendJoin(){sendMsg({t:"join"})}
+function onlineDisconnect(){
+  if(ON.hbTimer){clearInterval(ON.hbTimer);ON.hbTimer=null}
+  if(ON.joinTimer){clearInterval(ON.joinTimer);ON.joinTimer=null}
+  if(ON.joinDeadline){clearTimeout(ON.joinDeadline);ON.joinDeadline=null}
+  if(ON.client){
+    const cl=ON.client;ON.client=null;
+    try{cl.publish(presenceTopic(),"offline",{retain:true,qos:1})}catch(e){}
+    setTimeout(()=>{try{cl.end(true)}catch(e){}},200);
+  }
+  ON.welcomed=false;
+}
+function onlineReset(){
+  onlineDisconnect();
+  ON.role=null;ON.code=null;ON.oppId=null;ON.oppName=null;ON.oppSeen=false;ON.oppLast=0;
+  ON.gone=false;ON.ball=null;ON.inbox={};ON.rematchState="";ON.settings=null;
+  $("onWait").classList.add("hidden");
+}
+function onlineLeave(){
+  try{sendMsg({t:"leave"})}catch(e){}
+  onlineDisconnect();
+}
+
+/* ----- room create / join ----- */
+function onlineCreate(){
+  if(typeof mqtt==="undefined"){onStatus("⚠️ অনলাইন লাইব্রেরি লোড হয়নি — ইন্টারনেট চেক করে আবার চেষ্টা করো।");return}
+  onlineReset();
+  ON.role="host";ON.code=genCode();
+  ON.settings={overs:setup.overs,wkts:setup.wkts};
+  onStatus("সার্ভারে যুক্ত হচ্ছে…");
+  $("btnCreateRoom").disabled=true;$("btnJoinRoom").disabled=true;
+  mqttConnect(MQTT_URLS,ON.code,err=>{
+    $("btnCreateRoom").disabled=false;$("btnJoinRoom").disabled=false;
+    if(err){onStatus("⚠️ সার্ভারে যুক্ত হওয়া যাচ্ছে না। ইন্টারনেট চেক করে আবার চেষ্টা করো।");return}
+    $("onWait").classList.remove("hidden");
+    $("onCodeBig").textContent=ON.code;
+    onStatus("বন্ধুর অপেক্ষায়… বন্ধু কোড দিয়ে যোগ দিলেই টস শুরু হবে।");
+  });
+}
+function onlineJoin(){
+  const code=$("inpRoomCode").value.trim().toUpperCase();
+  if(code.length!==6){onStatus("⚠️ ৬ অক্ষরের কোড দাও।");return}
+  if(typeof mqtt==="undefined"){onStatus("⚠️ অনলাইন লাইব্রেরি লোড হয়নি — ইন্টারনেট চেক করে আবার চেষ্টা করো।");return}
+  onlineReset();
+  ON.role="guest";ON.code=code;
+  onStatus("সার্ভারে যুক্ত হচ্ছে…");
+  $("btnCreateRoom").disabled=true;$("btnJoinRoom").disabled=true;
+  mqttConnect(MQTT_URLS,code,err=>{
+    $("btnCreateRoom").disabled=false;$("btnJoinRoom").disabled=false;
+    if(err){onStatus("⚠️ সার্ভারে যুক্ত হওয়া যাচ্ছে না। ইন্টারনেট চেক করে আবার চেষ্টা করো।");return}
+    onStatus("রুমে যোগ দিচ্ছ… হোস্টের উত্তরের অপেক্ষায়।");
+    ON.joinTimer=setInterval(()=>{if(!ON.welcomed)sendJoin()},3000);
+    ON.joinDeadline=setTimeout(()=>{
+      if(!ON.welcomed){onStatus("⚠️ রুম পাওয়া যায়নি — কোডটা ঠিক আছে তো? বন্ধু রুম বানিয়ে রেখেছে তো?");onlineReset()}
+    },15000);
+  });
+}
+
+/* ----- message dispatch ----- */
+function onMqttMessage(topic,text){
+  if(topic.indexOf("/presence/")>=0){
+    const cid=topic.split("/").pop();
+    if(cid===ON.myId)return;
+    if(ON.oppId&&cid!==ON.oppId)return;
+    if(text==="online"){ON.oppLast=Date.now();ON.oppSeen=true}
+    else if(text==="offline"&&ON.oppId&&cid===ON.oppId)onlineOppGone();
+    return;
+  }
+  let m=null;
+  try{m=JSON.parse(text)}catch(e){return}
+  if(!m||m.from===ON.myId)return;
+  ON.oppLast=Date.now();ON.oppSeen=true;
+  if(m.t==="commit"||m.t==="reveal")olog("in",m.t,m.ballId);
+  switch(m.t){
+    case "join":onJoinMsg(m);break;
+    case "welcome":onWelcomeMsg(m);break;
+    case "start":onStartMsg(m);break;
+    case "toss":onTossMsg(m);break;
+    case "choice":onChoiceMsg(m);break;
+    case "commit":onCommitMsg(m);break;
+    case "reveal":onRevealMsg(m);break;
+    case "state":onStateMsg(m);break;
+    case "end":onEndMsg(m);break;
+    case "rematch":onRematchMsg(m);break;
+    case "leave":onlineOppGone();break;
+  }
+}
+function onJoinMsg(m){
+  if(ON.role!=="host")return;
+  ON.oppId=m.from;ON.oppName=m.name||"বন্ধু";
+  sendMsg({t:"welcome",overs:setup.overs,wkts:setup.wkts,hostName:dispName(),guestName:ON.oppName});
+  if(ON.welcomed)return;
+  ON.welcomed=true;
+  ON.settings={overs:setup.overs,wkts:setup.wkts};
+  startOnlineMatch(setup.overs,setup.wkts);
+  onlineDoToss();
+}
+function onWelcomeMsg(m){
+  if(ON.role!=="guest"||ON.welcomed)return;
+  ON.welcomed=true;
+  if(ON.joinTimer){clearInterval(ON.joinTimer);ON.joinTimer=null}
+  if(ON.joinDeadline){clearTimeout(ON.joinDeadline);ON.joinDeadline=null}
+  ON.oppId=m.from;ON.oppName=m.hostName||"বন্ধু";
+  ON.settings={overs:m.overs,wkts:m.wkts};
+  startOnlineMatch(m.overs,m.wkts);
+  onlineDoToss();
+}
+function onStartMsg(m){
+  if(ON.role!=="guest")return;
+  ON.settings={overs:m.overs,wkts:m.wkts};
+  startOnlineMatch(m.overs,m.wkts);
+  onlineDoToss();
+}
+
+/* ----- match setup & toss ----- */
+function startOnlineMatch(overs,wkts){
+  ON.inningsNo=0;ON.lastCur=null;ON.ballNo=0;ON.ball=null;ON.inbox={};ON.rematchState="";ON.gone=false;
+  startMatch({mode:"online",overs:overs,wkts:wkts,diff:"med"});
+  M.online=true;
+  M.opp={n:escHtml(ON.oppName)||"বন্ধু",e:"🧑",st:"human",d:"অনলাইন বন্ধু"};
+  $("cpuWho").textContent="🧑 "+M.opp.n;
+}
+function onlineDoToss(){
+  show("scr-toss");
+  $("oppCard").innerHTML='<div class="em">🧑</div><div><span>অনলাইন প্রতিপক্ষ</span><b>'+escHtml(M.opp.n)+"</b><span>বন্ধুর সাথে ম্যাচ</span></div>";
+  $("tossChoice").classList.add("hidden");
+  $("coinStage").classList.add("hidden");
+  $("coinWrap").classList.remove("fall");
+  $("coin3d").classList.remove("flip");
+  $("coinShadow").classList.remove("land");
+  if(ON.role==="host"){
+    $("tossCall").classList.remove("hidden");
+    $("btnCallHead").onclick=()=>{sfx.click();onlineHostCall("H")};
+    $("btnCallTail").onclick=()=>{sfx.click();onlineHostCall("T")};
+    $("tossTxt").textContent="🪙 তুমি হোস্ট — কোনটা ডাকবে? হেড না টেল?";
+  }else{
+    $("tossCall").classList.add("hidden");
+    $("tossTxt").textContent="⏳ "+escHtml(M.opp.n)+" টস ডাকছে…";
+  }
+}
+function onlineHostCall(call){
+  if(!M||M.quit)return;
+  $("tossCall").classList.add("hidden");
+  const result=Math.random()<0.5?"H":"T";
+  sendMsg({t:"toss",call:call,result:result});
+  $("tossTxt").textContent="কয়েন পড়ছে… 🪙";
+  animateCoin(result,()=>onlineTossDone(call,result));
+}
+function onTossMsg(m){
+  if(ON.role!=="guest"||!M||M.quit)return;
+  $("tossTxt").textContent="কয়েন পড়ছে… 🪙";
+  animateCoin(m.result,()=>onlineTossDone(m.call,m.result));
+}
+function onlineTossDone(call,result){
+  const resTxt=result==="H"?"হেড":"টেল";
+  const iWon=(result===call)===(ON.role==="host");
+  if(iWon){
+    $("tossTxt").textContent="🎉 "+resTxt+" পড়েছে! "+dispName()+" টসে জিতেছে!";
+    $("btnBatFirst").onclick=()=>{sfx.click();onlineChoose("P")};
+    $("btnBowlFirst").onclick=()=>{sfx.click();onlineChoose("C")};
+    $("tossChoice").classList.remove("hidden");
+  }else{
+    $("tossTxt").textContent=resTxt+" পড়েছে! "+escHtml(M.opp.n)+" টসে জিতেছে — সে ব্যাটিং/বোলিং বাছছে…";
+  }
+}
+function onlineChoose(batSide){
+  sendMsg({t:"choice",bat:absOf(batSide)});
+  M.batFirst=batSide;
+  beginInnings(batSide,null,M.overs*6,M.wkts,"inn1");
+}
+function onChoiceMsg(m){
+  if(!M||M.batFirst)return;
+  M.batFirst=sideOf(m.bat);
+  beginInnings(M.batFirst,null,M.overs*6,M.wkts,"inn1");
+}
+
+/* ----- per-ball commit / reveal ----- */
+function onlinePrepareBall(){
+  M.hint=null;M.plan=null;
+  if(ON.lastCur!==M.cur){ON.lastCur=M.cur;ON.inningsNo++;ON.ballNo=0}
+  ON.ballNo++;
+  const ballId=ON.inningsNo+":"+ON.ballNo;
+  ON.ball={ballId:ballId,myPick:null,mySalt:null,myHash:null,oppHash:null,oppPickKey:null,oppSalt:null,sentReveal:false,started:false};
+  const inc=ON.inbox[ballId];
+  if(inc){
+    delete ON.inbox[ballId];
+    if(inc.commit)onCommitMsg(inc.commit);
+    if(inc.reveal)onRevealMsg(inc.reveal);
+  }
+}
+async function onlineLockPick(gr){
+  const b=ON.ball;
+  if(!b||b.myPick)return;
+  b.myPick=gr;b.mySalt=randSalt();
+  b.myHash=await sha256hex(gKey(gr)+"|"+b.ballId+"|"+b.mySalt);
+  if(!ON.ball||ON.ball.ballId!==b.ballId||M.quit)return;
+  sendMsg({t:"commit",ballId:b.ballId,hash:b.myHash});
+  maybeReveal();
+}
+function onCommitMsg(m){
+  const b=ON.ball;
+  if(!b||m.ballId!==b.ballId){(ON.inbox[m.ballId]=ON.inbox[m.ballId]||{}).commit=m;return}
+  if(b.oppHash)return;
+  b.oppHash=m.hash;
+  maybeReveal();
+}
+function maybeReveal(){
+  const b=ON.ball;
+  if(!b||!b.myPick||!b.myHash||!b.oppHash||b.sentReveal)return;
+  b.sentReveal=true;
+  sendMsg({t:"reveal",ballId:b.ballId,pick:gKey(b.myPick),salt:b.mySalt});
+  maybeStart();
+}
+async function onRevealMsg(m){
+  const b=ON.ball;
+  if(!b||m.ballId!==b.ballId){(ON.inbox[m.ballId]=ON.inbox[m.ballId]||{}).reveal=m;return}
+  if(b.oppPickKey)return;
+  b.oppPickKey=m.pick;b.oppSalt=m.salt;
+  if(b.oppHash){
+    const h=await sha256hex(m.pick+"|"+b.ballId+"|"+m.salt);
+    if(h!==b.oppHash){toast("⚠️ বন্ধুর ভঙ্গি যাচাই করা যায়নি!");return}
+  }
+  maybeStart();
+}
+function maybeStart(){
+  const b=ON.ball;
+  if(!b||b.started||!b.myPick||!b.oppPickKey||!b.sentReveal)return;
+  const oppG=GESTURES.find(g=>gKey(g)===b.oppPickKey);
+  if(!oppG)return;
+  b.started=true;
+  M.plan={g:oppG,block:oppG.v===10};
+  playBall(b.myPick);
+}
+
+/* ----- state sync, end, rematch, leaving ----- */
+function onlineAfterResolve(){
+  if(ON.role!=="host"||!M||!M.cur)return;
+  sendMsg({t:"state",stage:M.stage,innings:ON.inningsNo,bat:absOf(M.bat),
+    runs:M.cur.runs,wk:M.cur.wk,balls:M.cur.balls,logLen:M.cur.log.length,target:M.target,freeHit:M.freeHit,
+    innRuns:M.innRuns,batFirst:absOf(M.batFirst),soBatFirst:absOf(M.soBatFirst)});
+}
+function onStateMsg(m){
+  if(ON.role!=="guest"||!M||!M.cur||!M.online)return;
+  if(m.stage!==M.stage)return;
+  if(m.logLen!==M.cur.log.length)return; // only correct drift once both sides resolved the same balls
+  if(m.runs!==M.cur.runs||m.wk!==M.cur.wk||m.balls!==M.cur.balls){
+    M.cur.runs=m.runs;M.cur.wk=m.wk;M.cur.balls=m.balls;
+    M.target=m.target;M.freeHit=!!m.freeHit;
+    if(m.innRuns)M.innRuns=m.innRuns;
+    renderScore();
+  }
+}
+function onEndMsg(m){
+  if(!M||M.finished||!M.online)return;
+  const c=M.cur;
+  const over=c&&(c.wk>=c.maxWk||c.balls>=c.maxBalls||(M.target&&c.runs>=M.target));
+  if(over&&(M.stage==="inn2"||M.stage==="so2"))finishMatch();
+}
+function onlineMatchEnded(w){
+  if(ON.role==="host")sendMsg({t:"end",winner:w===null?null:absOf(w)});
+  ON.rematchState="";
+  const rb=$("btnRematch");
+  rb.classList.remove("hidden");rb.disabled=false;rb.textContent="🔁 আবার খেলো (রিম্যাচ)";
+  const home=$("btnResHome"),orig=home.onclick;
+  home.onclick=()=>{onlineLeave();if(orig)orig()};
+}
+function hostStartRematch(){
+  const o=ON.settings?ON.settings.overs:setup.overs,w=ON.settings?ON.settings.wkts:setup.wkts;
+  sendMsg({t:"start",overs:o,wkts:w});
+  startOnlineMatch(o,w);
+  onlineDoToss();
+}
+function onRematchMsg(m){
+  if(m.action==="propose"){
+    if(ON.rematchState==="me"){
+      if(ON.role==="host")hostStartRematch();
+    }else{
+      ON.rematchState="opp";
+      const rb=$("btnRematch");
+      rb.classList.remove("hidden");rb.disabled=false;rb.textContent="✅ বন্ধু আবার খেলতে চায় — চাপো!";
+      toast("🔁 বন্ধু রিম্যাচ চায়!");
+    }
+  }else if(m.action==="accept"){
+    if(ON.role==="host")hostStartRematch();
+  }
+}
+function onlineOppGone(){
+  if(ON.gone)return;
+  ON.gone=true;
+  const inGame=M&&M.online&&!M.finished&&!M.quit;
+  const wasOpp=ON.oppSeen;
+  onlineDisconnect();
+  if(inGame){
+    M.quit=true;
+    showResultLike("প্রতিপক্ষ সংযোগ ছেড়ে দিয়েছে",
+      "বন্ধু খেলা ছেড়ে দিয়েছে বা তার ইন্টারনেট সংযোগ হারিয়ে গেছে। 😞",
+      "🏠 হোমে যাও",()=>show("scr-home"));
+  }else if(wasOpp&&(M&&M.online)){
+    toast("বন্ধু সংযোগ ছেড়ে দিয়েছে");
+  }
+}
+$("btnRematch").onclick=()=>{
+  if(!ON.client)return;
+  sfx.click();
+  if(ON.rematchState===""){
+    ON.rematchState="me";
+    sendMsg({t:"rematch",action:"propose"});
+    const rb=$("btnRematch");rb.disabled=true;rb.textContent="⏳ বন্ধুর উত্তরের অপেক্ষায়…";
+  }else if(ON.rematchState==="opp"){
+    sendMsg({t:"rematch",action:"accept"});
+    ON.rematchState="";
+    if(ON.role==="host")hostStartRematch();
+    else{const rb=$("btnRematch");rb.disabled=true;rb.textContent="⏳ খেলা শুরু হচ্ছে…"}
+  }
+};
+$("btnOnline").onclick=()=>{sfx.click();show("scr-online")};
+$("btnOnlineBack").onclick=()=>{onlineReset();show("scr-home")};
+$("btnCreateRoom").onclick=()=>{sfx.click();onlineCreate()};
+$("btnJoinRoom").onclick=()=>{sfx.click();onlineJoin()};
+$("inpRoomCode").addEventListener("input",e=>{e.target.value=e.target.value.toUpperCase()});
+segWire("segOversOn","overs");segWire("segWktsOn","wkts");
 
 /* ---------- দৈনিক স্ট্রিক ---------- */
 function dailyLogin(){
