@@ -217,6 +217,7 @@ body.in-match #btnQuit{padding:8px;font-size:13.5px;margin:6px 0 0}
       <button class="btn btn-ghost" id="btnAch">🏅 ব্যাজ <span id="achCount"></span></button>
       <button class="btn btn-ghost" id="btnHow">📖 কীভাবে খেলবে</button>
     </div>
+    <button class="btn btn-ghost" id="btnStats">📊 পরিসংখ্যান</button>
     <div class="card">
       <h2>📊 ক্যারিয়ার পরিসংখ্যান</h2>
       <div class="stats">
@@ -384,6 +385,25 @@ body.in-match #btnQuit{padding:8px;font-size:13.5px;margin:6px 0 0}
       <p style="margin-bottom:8px">প্রতিটি নতুন ব্যাজে পাবে <b>+৩ 💎</b></p>
       <div class="agrid" id="achGrid"></div>
       <button class="btn btn-ghost" id="btnAchBack">← ফিরে যাও</button>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section id="scr-stats" class="hidden">
+    <div class="card">
+      <h2>📊 পরিসংখ্যান</h2>
+      <p id="statGlobal" class="hidden" style="margin-bottom:8px">🌍 মোট খেলোয়াড় (গেম খুলেছে): <b id="statPlayers">০</b></p>
+      <p style="margin-bottom:6px"><b>এই ফোনে</b></p>
+      <div class="stats">
+        <div class="st"><b id="statSessions">০</b><span>বার গেম খোলা</span></div>
+        <div class="st"><b id="statStarted">০</b><span>মোট ম্যাচ</span></div>
+        <div class="st"><b id="statCompleted">০</b><span>শেষ করা ম্যাচ</span></div>
+        <div class="st"><b id="statWins">০</b><span>জয়</span></div>
+        <div class="st"><b id="statOnline">০</b><span>অনলাইন ম্যাচ</span></div>
+        <div class="st"><b id="statAvg">—</b><span>গড় ম্যাচের দৈর্ঘ্য</span></div>
+      </div>
+      <p style="margin-top:8px">⏱️ মোট খেলার সময়: <b id="statTime">০ সেকেন্ড</b></p>
+      <button class="btn btn-ghost" id="btnStatsBack">← ফিরে যাও</button>
     </div>
   </section>
 
@@ -603,7 +623,7 @@ function confetti(n){
 }
 function redFlash(){const f=$("flash");f.style.opacity="1";setTimeout(()=>f.style.opacity="0",260)}
 function shakePitch(){const p=$("pitch");p.classList.remove("shake");void p.offsetWidth;p.classList.add("shake")}
-const SCREENS=["scr-home","scr-setup","scr-toss","scr-match","scr-result","scr-tourn","scr-how","scr-ach","scr-online"];
+const SCREENS=["scr-home","scr-setup","scr-toss","scr-match","scr-result","scr-tourn","scr-how","scr-ach","scr-online","scr-stats"];
 function show(id){
   for(const s of SCREENS)$(s).classList.toggle("hidden",s!==id);
   document.body.classList.toggle("in-match",id==="scr-match");
@@ -682,6 +702,7 @@ function startMatch(cfg){
      playerTotalRuns:0,soBatFirst:null,
      shield:0,dbl:false,used:{},hint:null,plan:null,combo:0,bestCombo:0,xpBonus:0,
      st:{fours:0,sixes:0,tens:0,outs:0},follow:{},lastKey:null};
+  try{statsMatchStart()}catch(e){}
   $("cpuWho").textContent=M.opp.e+" "+M.opp.n;
   if(cfg.mode==="daily"){
     M.target=cfg.target;M.stage="chase";M.batFirst="C";
@@ -1002,6 +1023,7 @@ function summaryLine(){
 function finishMatch(){
   M.finished=true;
   const w=matchWinner(),won=w==="P",c=S.career;
+  try{statsMatchEnd(won)}catch(e){}
   const bestInn=Math.max(0,...Object.values(M.innPlayerBat));
   c.matches++;if(won)c.wins++;
   c.runs+=M.playerTotalRuns;if(bestInn>c.best)c.best=bestInn;
@@ -1039,6 +1061,7 @@ function finishMatch(){
 function finishDaily(){
   M.finished=true;
   const won=M.cur.runs>=M.target;
+  try{statsMatchEnd(won)}catch(e){}
   S.daily={date:todayStr(),done:true,won:won};
   const c=S.career;
   c.matches++;if(won)c.wins++;c.runs+=M.playerTotalRuns;
@@ -1644,6 +1667,60 @@ function dailyLogin(){
   setTimeout(()=>toast("📅 টানা "+bn(S.streak.n)+" দিন! স্ট্রিক বোনাস +"+bn(g)+" 💎"),600);
   if(S.streak.n>=3)setTimeout(()=>ach("daily3"),1200);
 }
+
+/* ---------- পরিসংখ্যান (stats) ---------- */
+const STATS_KEY="haatStatsV1";
+let ST={sessions:0,started:0,completed:0,wins:0,online:0,playSeconds:0,matchSeconds:0,matchStartAt:0,countedId:-1};
+try{const rawStats=JSON.parse(localStorage.getItem(STATS_KEY));if(rawStats&&typeof rawStats==="object")for(const k in ST)if(typeof rawStats[k]==="number")ST[k]=rawStats[k];}catch(e){}
+function statsSave(){try{localStorage.setItem(STATS_KEY,JSON.stringify(ST))}catch(e){}}
+ST.sessions++;ST.matchStartAt=0;ST.countedId=-1;statsSave();
+setInterval(()=>{try{if(document.visibilityState==="visible"){ST.playSeconds+=5;statsSave()}}catch(e){}},5000);
+function statsMatchStart(){ST.started++;ST.matchStartAt=Date.now();statsSave()}
+function statsMatchEnd(won){
+  if(!M||ST.countedId===M.id)return;
+  ST.countedId=M.id;ST.completed++;if(won)ST.wins++;
+  if(M.online)ST.online++;
+  if(ST.matchStartAt)ST.matchSeconds+=Math.max(0,Math.round((Date.now()-ST.matchStartAt)/1000));
+  ST.matchStartAt=0;statsSave();
+}
+function fmtDur(s){
+  s=Math.max(0,Math.round(s));
+  const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;
+  if(h>0)return bn(h)+" ঘণ্টা "+bn(m)+" মিনিট";
+  if(m>0)return bn(m)+" মিনিট "+bn(ss)+" সেকেন্ড";
+  return bn(ss)+" সেকেন্ড";
+}
+let globalPlayers=null;
+function renderStatsGlobal(){
+  const row=$("statGlobal");if(!row)return;
+  if(globalPlayers===null){row.classList.add("hidden");return}
+  row.classList.remove("hidden");
+  $("statPlayers").textContent=bn(globalPlayers);
+}
+function renderStats(){
+  $("statSessions").textContent=bn(ST.sessions);
+  $("statStarted").textContent=bn(ST.started);
+  $("statCompleted").textContent=bn(ST.completed);
+  $("statWins").textContent=bn(ST.wins);
+  $("statOnline").textContent=bn(ST.online);
+  $("statTime").textContent=fmtDur(ST.playSeconds);
+  $("statAvg").textContent=ST.completed?fmtDur(ST.matchSeconds/ST.completed):"—";
+  renderStatsGlobal();
+}
+function fetchGlobalCount(){
+  try{
+    const counted=sessionStorage.getItem("haatCounted");
+    const url="https://abacus.jasoncameron.dev/"+(counted?"get":"hit")+"/haat-cricket-asif24023/players";
+    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),4000);
+    fetch(url,{signal:ctl.signal}).then(r=>r.json()).then(j=>{
+      clearTimeout(to);
+      if(j&&typeof j.value==="number"){globalPlayers=j.value;try{sessionStorage.setItem("haatCounted","1")}catch(e){}renderStatsGlobal()}
+    }).catch(()=>{clearTimeout(to)});
+  }catch(e){}
+}
+$("btnStats").onclick=()=>{sfx.click();renderStats();show("scr-stats")};
+$("btnStatsBack").onclick=()=>show("scr-home");
+fetchGlobalCount();
 
 /* ---------- init ---------- */
 $("inpName").value=S.name||"";
